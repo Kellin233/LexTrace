@@ -137,7 +137,7 @@ def _session_doc_count(session_id: str) -> int:
         return (cur.fetchone() or (0,))[0]
 
 
-def _make_searcher_factory(session_id: str, solver_policy) -> object:
+def _make_searcher_factory(session_id: str, searcher_policy) -> object:
     from src.contract.tools import DocumentToolkit
     from src.contract.assembler import EvidenceAssembler
     from src.contract.verifier import CitationVerifier
@@ -149,7 +149,7 @@ def _make_searcher_factory(session_id: str, solver_policy) -> object:
     def factory():
         return Searcher(
             name="searcher",
-            policy=solver_policy,
+            policy=searcher_policy,
             toolkit=toolkit,
             assembler=EvidenceAssembler(toolkit),
             verifier=CitationVerifier(toolkit),
@@ -163,7 +163,7 @@ def run_legalbenchrag(args: argparse.Namespace, eval_cfg: dict) -> int:
     from src.contract.eval.ingest_raw import ingest_corpus_dir
 
     modules = _init_modules()
-    solver_policy = modules.get("solver_policy") or modules.get("default_policy")
+    searcher_policy = modules["searcher_policy"]
 
     root = L.find_legalbench_root(args.legalbench_root)
     if args.only:
@@ -236,7 +236,7 @@ def run_legalbenchrag(args: argparse.Namespace, eval_cfg: dict) -> int:
         print(f"  [queries] 总 {len(queries)}，已完成 {len(queries) - len(pending)}，本次将处理 {len(pending)}"
               + "（全部走 Searcher 链路）")
 
-        factory = _make_searcher_factory(session, solver_policy)
+        factory = _make_searcher_factory(session, searcher_policy)
         run_legalbench(
             pending,
             root=root,

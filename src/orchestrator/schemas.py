@@ -28,20 +28,17 @@ __all__ = [
 # ============================================================================
 
 class OrchestratorState(Enum):
-    """M1 编排层状态机。
+    """合同证据链编排状态机。
 
     合同证据链流:   IDLE → PLANNING → DISPATCHING → COLLECTING → REVIEWING
                       → (SUFFICIENT) REFINING
                       → (NEED_MORE) INCREMENTAL_PLANNING → DISPATCHING
                       → (超限/无有效新增) REFINING(PARTIALLY_SUFFICIENT)
-    REPLANNING 为旧流程保留，合同流不再使用。
     """
     IDLE = "idle"
     PLANNING = "planning"
     DISPATCHING = "dispatching"
     COLLECTING = "collecting"
-    SYNTHESIZING = "synthesizing"
-    REPLANNING = "replanning"
     REVIEWING = "reviewing"
     INCREMENTAL_PLANNING = "incremental_planning"
     REFINING = "refining"
@@ -51,9 +48,6 @@ class OrchestratorState(Enum):
 
 class TaskType(Enum):
     """Sub-task 的任务类型，决定由哪类 Agent 执行。"""
-    SEARCH = "search"
-    ANALYZE = "analyze"
-    VERIFY = "verify"
     EVIDENCE = "evidence"
 
 
@@ -131,7 +125,7 @@ class ResearchReport:
         sources: 引用的信息源列表，每条包含 url/title/snippet。
         confidence: 整体置信度。
         num_searches: 实际执行的搜索/分析轮数。
-        num_replan: 重规划次数。
+        num_incremental_plans: 增量规划次数。
         final_score: 最终综合评分（由外部评测模块写入）。
         structured: 合同证据链流程的结构化结果（RefinerResult 的 JSON 字典）。
         telemetry: 本次编排、检索、校验和引用审计的结构化遥测。
@@ -141,7 +135,7 @@ class ResearchReport:
     sources: list[dict] = field(default_factory=list)
     confidence: float = 0.0
     num_searches: int = 0
-    num_replan: int = 0
+    num_incremental_plans: int = 0
     final_score: float = 0.0
     structured: dict = field(default_factory=dict)
     telemetry: dict = field(default_factory=dict)
@@ -154,9 +148,6 @@ class RunConfig:
     Attributes:
         max_concurrent: 最大并发 Sub-agent 数。
         global_timeout_seconds: 全局硬超时（秒）。
-        max_replan_rounds: 最大重规划轮数（deep-research 流）。
-        max_sub_questions: 单次规划最多子问题数。
-        enable_evolution: 是否启用自我进化（预留 M6 接口）。
         session_id: 合同证据链流的检索会话作用域。
         doc_ids: 合同证据链流限定检索的文档；空=全部。
         max_iterations: 合同证据链流最大研究轮数（Planner→Worker→Reviewer 一圈为 1）。
@@ -166,9 +157,6 @@ class RunConfig:
     """
     max_concurrent: int = 5
     global_timeout_seconds: int = 600
-    max_replan_rounds: int = 3
-    max_sub_questions: int = 8
-    enable_evolution: bool = False
     session_id: str = ""
     doc_ids: list[str] = field(default_factory=list)
     max_iterations: int = 3

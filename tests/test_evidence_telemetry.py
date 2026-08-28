@@ -325,11 +325,13 @@ def test_orchestrator_runs_both_orchestration_paths():
 
     direct, direct_reviewer = asyncio.run(_run("direct"))
     assert direct.structured["final_status"] == FinalStatus.UNREVIEWED.value
+    assert direct.num_incremental_plans == 0
     assert direct_reviewer.calls == 0
     assert direct.telemetry["stop_reason"] == "direct_after_search"
 
     reviewed, reviewed_reviewer = asyncio.run(_run("reviewed_incremental"))
     assert reviewed.structured["final_status"] == FinalStatus.SUFFICIENT.value
+    assert reviewed.num_incremental_plans == 1
     assert reviewed_reviewer.calls == 2
     assert reviewed.telemetry["planning_rounds"] == 2
     assert reviewed.telemetry["searcher_count"] == 2

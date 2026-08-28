@@ -1,12 +1,11 @@
 """
 Agent 生命周期管理 (AgentPool)
 
-负责 Worker Agent 的创建、复用、超时和降级。
-采用对象池模式减少重复创建开销，同时支持按 TaskType 路由到不同 Agent 实现。
+负责 Searcher 的创建、复用和降级。
+采用对象池模式减少重复创建开销。
 """
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -27,20 +26,15 @@ class AgentPool:
       - 线程安全：asyncio 单线程模型下无需锁，但状态变更需原子性
 
     Attributes:
-        policy_factory: 无参工厂函数，返回 policy 实例。
-        tools_factory: 无参工厂函数，返回 tools 列表。
-        max_idle: 每类型最大空闲 Agent 数，防止内存膨胀。
+        worker_factory: Searcher 工厂函数。
+        max_idle: 最大空闲 Searcher 数，防止内存膨胀。
     """
 
     def __init__(
         self,
-        policy_factory,
-        tools_factory=None,
+        worker_factory,
         max_idle: int = 3,
-        worker_factory=None,
     ) -> None:
-        self.policy_factory = policy_factory
-        self.tools_factory = tools_factory
         self.worker_factory = worker_factory
         self.max_idle = max(max_idle, 1)
 
@@ -138,14 +132,8 @@ class AgentPool:
             f"Unsupported task type '{type_key}': the contract pipeline only creates EVIDENCE workers"
         )
 
-    def _infer_type_key(self, agent: "BaseAgent") -> str:
+    def _infer_type_key(self, _agent: "BaseAgent") -> str:
         """从 Agent 实例推断其类型键。"""
-        # 简单启发式：通过类名推断
-        cls_name = agent.__class__.__name__
-        if "Searcher" in cls_name:
-            return "evidence"
-        if "Summarizer" in cls_name:
-            return "synthesize"
-        # 非 Searcher Agent 统一归到 search（当前合同链路不会走此分支）
         from .schemas import TaskType
-        return TaskType.SEARCH.value
+
+        return TaskType.EVIDENCE.value

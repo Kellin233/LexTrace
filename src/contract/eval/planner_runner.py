@@ -112,7 +112,7 @@ def _build_nli_base(modules: dict, config: dict) -> dict:
 
     base = dict(modules)
     base["refiner"] = Refiner(
-        policy=modules.get("summarizer_policy") or modules.get("default_policy"),
+        policy=modules["refiner_policy"],
         input_token_budget=config.get("contract", {}).get("refiner_input_token_budget", 65536),
         system_prompt=ContractNLIAdapter.refiner_system_prompt(),
     )
@@ -136,12 +136,12 @@ def _build_instance_modules(base: dict, config: dict, nli_session: str,
 
     tk = DocumentToolkit(session_id=nli_session, doc_ids=None)
     estore = EvidenceStore()
-    solver = base.get("solver_policy") or base.get("default_policy")
+    searcher_policy = base["searcher_policy"]
 
     def make_searcher():
         return Searcher(
             name="searcher",
-            policy=solver,
+            policy=searcher_policy,
             toolkit=tk,
             assembler=EvidenceAssembler(tk),
             verifier=CitationVerifier(tk),
@@ -151,7 +151,7 @@ def _build_instance_modules(base: dict, config: dict, nli_session: str,
             max_searches_per_round=max_per_round,
         )
 
-    pool = AgentPool(policy_factory=lambda: solver, worker_factory=make_searcher, max_idle=3)
+    pool = AgentPool(worker_factory=make_searcher, max_idle=3)
 
     m = dict(base)
     m["toolkit"] = tk
@@ -163,7 +163,6 @@ def _build_instance_modules(base: dict, config: dict, nli_session: str,
         reviewer=base.get("reviewer"),
         refiner=base.get("refiner"),
         evidence_store=estore,
-        compressor=None,
     )
     return m
 
@@ -241,7 +240,7 @@ def _apply_chain_label(report, record: NliRecord, orchestrator) -> None:
         "searcher_token_usage": orchestrator.last_run_token_usage() if orchestrator is not None else 0,
         "total_token_usage": orchestrator.last_run_total_token_usage() if orchestrator is not None else 0,
         "num_searches": int(getattr(report, "num_searches", 0) or 0),
-        "num_replan": int(getattr(report, "num_replan", 0) or 0),
+        "num_incremental_plans": int(getattr(report, "num_incremental_plans", 0) or 0),
         "final_status": structured.get("final_status"),
         "n_evidence": len(evidence_store.all()) if evidence_store is not None else 0,
         "n_supporting": len(supporting_ids),

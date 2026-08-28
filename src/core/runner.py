@@ -95,13 +95,15 @@ def initialize_modules(config: dict, session_id: str = "") -> dict[str, Any]:
     modules["default_policy"] = default_policy
     logger.info(f"[LLM] 默认后端已加载: {default_backend}")
 
-    for module_name, backend_name in backend_mapping.items():
+    role_names = ("planner", "searcher", "reviewer", "refiner")
+    for module_name in role_names:
+        backend_name = backend_mapping.get(module_name, default_backend)
         try:
             kwargs = _get_sampling_kwargs(module_name, backend_name)
             modules[f"{module_name}_policy"] = ModelRouter.create_backend(backend_name, **kwargs)
             logger.info(f"[LLM] {module_name} → 后端={backend_name}")
         except Exception as e:  # noqa: BLE001
-            # 未配置/不可用的后端（如 judge→mimo 未配 key）回退到默认后端，避免整条链路不可用
+            # 模块后端未配置或不可用时回退到默认后端。
             logger.warning(f"[LLM] {module_name} 后端 {backend_name} 不可用，回退默认后端: {e}")
             modules[f"{module_name}_policy"] = default_policy
 
@@ -124,7 +126,7 @@ def initialize_modules(config: dict, session_id: str = "") -> dict[str, Any]:
         _contract_cfg = config.get("contract", {})
         return Searcher(
             name="searcher",
-            policy=modules.get("solver_policy", default_policy),
+            policy=modules["searcher_policy"],
             toolkit=toolkit,
             assembler=assembler,
             verifier=verifier,
@@ -143,21 +145,17 @@ def initialize_modules(config: dict, session_id: str = "") -> dict[str, Any]:
     from src.orchestrator.agent_pool import AgentPool
     from src.orchestrator.orchestrator import Orchestrator
 
-    planner = Planner(policy=modules.get("planner_policy", default_policy))
-    reviewer = Reviewer(policy=modules.get("judge_policy", default_policy))
+    planner = Planner(policy=modules["planner_policy"])
+    reviewer = Reviewer(policy=modules["reviewer_policy"])
     refiner = Refiner(
-        policy=modules.get("summarizer_policy", default_policy),
+        policy=modules["refiner_policy"],
         input_token_budget=config.get("contract", {}).get("refiner_input_token_budget", 65536),
     )
     modules["planner"] = planner
     modules["reviewer"] = reviewer
     modules["refiner"] = refiner
 
-    agent_pool = AgentPool(
-        policy_factory=lambda: modules.get("solver_policy", default_policy),
-        worker_factory=_make_searcher,
-        max_idle=3,
-    )
+    agent_pool = AgentPool(worker_factory=_make_searcher, max_idle=3)
     modules["agent_pool"] = agent_pool
 
     orchestrator = Orchestrator(
@@ -166,7 +164,6 @@ def initialize_modules(config: dict, session_id: str = "") -> dict[str, Any]:
         reviewer=reviewer,
         refiner=refiner,
         evidence_store=modules["evidence_store"],
-        compressor=None,
     )
     modules["orchestrator"] = orchestrator
 
@@ -202,10 +199,9 @@ async def run_research(
     from src.orchestrator.schemas import RunConfig
 
     contract_cfg = config.get("contract", {})
-    orch_cfg = config.get("orchestrator", {})
     run_cfg = RunConfig(
-        max_concurrent=contract_cfg.get("max_concurrent", orch_cfg.get("max_concurrent", 5)),
-        global_timeout_seconds=contract_cfg.get("global_timeout_seconds", orch_cfg.get("global_timeout_seconds", 600)),
+        max_concurrent=contract_cfg.get("max_concurrent", 3),
+        global_timeout_seconds=contract_cfg.get("global_timeout_seconds", 900),
         max_iterations=contract_cfg.get("max_iterations", 3),
         stop_on_no_effective_new_evidence=contract_cfg.get("stop_on_no_effective_new_evidence", True),
         enable_evidence_verification=contract_cfg.get("enable_evidence_verification", True),
@@ -245,13 +241,16 @@ async def run_research(
                 "run_end",
                 final_status=final_status,
                 num_searches=getattr(report, "num_searches", 0) if report is not None else 0,
-                num_replan=getattr(report, "num_replan", 0) if report is not None else 0,
+                num_incremental_plans=(
+                    getattr(report, "num_incremental_plans", 0) if report is not None else 0
+                ),
             )
             _conv_recorder.clear_session()
 
     logger.info(
         f"[Orchestrator] 报告生成完成 | 状态={report.structured.get('final_status') if report.structured else '?'} | "
-        f"置信度={report.confidence:.2f} | 搜索={report.num_searches} | 增量轮数={report.num_replan}"
+        f"置信度={report.confidence:.2f} | 搜索={report.num_searches} | "
+        f"增量规划={report.num_incremental_plans}"
     )
     return report
 
@@ -273,7 +272,7 @@ def format_report_markdown(report, elapsed: float) -> str:
         f"- **证据状态**: {status}",
         f"- **置信度**: {report.confidence:.2f}",
         f"- **搜索轮数**: {report.num_searches}",
-        f"- **增量规划轮数**: {report.num_replan}",
+        f"- **增量规划次数**: {report.num_incremental_plans}",
         f"- **总耗时**: {elapsed:.2f} 秒",
         "",
     ]
@@ -308,7 +307,7 @@ def save_report(report, query: str, output_dir: str = "outputs/reports") -> tupl
         "final_status": structured.get("final_status", None),
         "confidence": getattr(report, "confidence", 0.0),
         "num_searches": getattr(report, "num_searches", 0),
-        "num_replan": getattr(report, "num_replan", 0),
+        "num_incremental_plans": getattr(report, "num_incremental_plans", 0),
         "telemetry": getattr(report, "telemetry", {}) or {},
         "result": structured,
     }

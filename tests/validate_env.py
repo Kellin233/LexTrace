@@ -47,16 +47,6 @@ print(check("MIMO_MODEL"))
 
 print()
 print("=" * 60)
-print("工具层配置检查")
-print("=" * 60)
-print(check("SERPAPI_KEY", optional=True))
-print(check("SEARCH_BACKEND", optional=True))
-print(check("BING_SEARCH_KEY", optional=True))
-print(check("ARXIV_READER_BACKEND", optional=True))
-print(check("SEMANTIC_SCHOLAR_API_KEY", optional=True))
-
-print()
-print("=" * 60)
 print("LangSmith 追踪配置（可选）")
 print("=" * 60)
 print(check("LANGSMITH_TRACING", optional=True))
@@ -82,14 +72,5 @@ elif "xiaomimimo" in mimo_url and mimo_model.startswith("xiaomi/"):
     print("      修复: MIMO_MODEL=mimo-v2.5-pro")
 else:
     print("  ✅ MIMO 配置看起来正确")
-
-# 检查 search 后端
-search_backend = os.getenv("SEARCH_BACKEND", "serpapi").lower()
-if search_backend == "serpapi" and not os.getenv("SERPAPI_KEY"):
-    print("  ⚠️  SEARCH_BACKEND=serpapi，但 SERPAPI_KEY 未设置")
-elif search_backend == "bing" and not os.getenv("BING_SEARCH_KEY"):
-    print("  ⚠️  SEARCH_BACKEND=bing，但 BING_SEARCH_KEY 未设置")
-else:
-    print("  ✅ 搜索后端配置正确")
 
 print()

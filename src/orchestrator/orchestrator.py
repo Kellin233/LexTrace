@@ -13,8 +13,6 @@ LexTrace — 合同证据链编排器
        → DONE / FAILED
 
 direct 消融模式在 COLLECTING 后直接进入 REFINING，跳过 Reviewer 和增量补查。
-
-旧 deep-research 的 SYNTHESIZING / REPLANNING 状态不在合同流中使用。
 """
 from __future__ import annotations
 
@@ -61,7 +59,6 @@ class Orchestrator:
         agent_pool: 对象池，EVIDENCE 任务返回 Searcher。
         reviewer / refiner: 完整性与结论模块。
         evidence_store: 运行期证据库（每次 run 重置）。
-        compressor: 可选，仅用于压缩规划/审查历史，绝不压缩 Evidence。
     """
 
     def __init__(
@@ -71,14 +68,11 @@ class Orchestrator:
         reviewer: Reviewer | None = None,
         refiner: Refiner | None = None,
         evidence_store: EvidenceStore | None = None,
-        compressor: Any | None = None,
     ) -> None:
         self.planner = planner
         self.agent_pool = agent_pool
         self.reviewer = reviewer
         self.refiner = refiner
-        self.compressor = compressor
-
         # 运行期状态
         self._runtime: dict[str, Any] = {}
         self._results: list[AgentResult] = []
@@ -182,7 +176,9 @@ class Orchestrator:
             if report is None:
                 report = ResearchReport(query=query, content="Report generation failed unexpectedly.")
             report.num_searches = self._num_searches
-            report.num_replan = max(0, (self._research_state.iteration if self._research_state else 1) - 1)
+            report.num_incremental_plans = max(
+                0, (self._research_state.iteration if self._research_state else 1) - 1
+            )
             report.telemetry = self.last_run_telemetry(report)
             return report
 
@@ -418,7 +414,7 @@ class Orchestrator:
             content=refiner_result.markdown_body,
             structured=refiner_result.model_dump(mode="json"),
             confidence=confidence,
-            num_replan=max(0, state.iteration - 1),
+            num_incremental_plans=max(0, state.iteration - 1),
         )
         self._runtime["final_report"] = report
         print(f"[Refiner] ✓ 结论已生成（{state.final_status.value}），{len(refiner_result.citations)} 条引用")

@@ -245,9 +245,9 @@ def tier_b(tk: DocumentToolkit) -> None:
     def _make_worker():
         return StubSearcher("stub_searcher", planner_policy, tk, assembler, verifier, store_pool)
 
-    pool = AgentPool(policy_factory=lambda: planner_policy, worker_factory=_make_worker, max_idle=3)
+    pool = AgentPool(worker_factory=_make_worker, max_idle=3)
     orch = Orchestrator(planner=planner, agent_pool=pool, reviewer=reviewer, refiner=refiner,
-                        evidence_store=store_pool, compressor=None)
+                        evidence_store=store_pool)
 
     config = RunConfig(
         max_concurrent=2,

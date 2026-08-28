@@ -34,11 +34,5 @@ jieba>=0.42,<1
 # 科学计算
 numpy>=1.24
 
-# ---------------------------------------------------------------------------
-# 可选 / 遗留模块（旧 deep-research 流程，当前主链路不再使用）
-# ---------------------------------------------------------------------------
-# langsmith>=0.1.0        # LangSmith 追踪（src/utils/tracing.py，惰性导入，可选）
-# aiohttp>=3.8            # 遗留 web 工具（src/tools/）
-# matplotlib>=3.7         # 遗留评测图表（evaluation/）
-# datasets>=2.14          # 遗留评测数据加载（evaluation/benchmarks/）
-# pandas>=2.0             # 遗留评测数据处理（evaluation/）
+# 可选：LangSmith 追踪（src/utils/tracing.py 惰性导入）
+# langsmith>=0.1.0

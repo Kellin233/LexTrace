@@ -1,9 +1,6 @@
-"""Planner 子包：M2 自适应规划层。"""
+"""Planner 子包：提供合同调查要点的 DAG 调度结构。"""
 from __future__ import annotations
 
-# 为避免循环导入，请直接从子模块导入：
-#   from planner.dag import DAG
-#   from planner.planner import Planner
-#   from planner.budget_tracker import BudgetTracker
+# 为避免循环导入，请直接从 planner.dag 导入 DAG。
 
 __all__ = []
